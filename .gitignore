@@ -1,0 +1,9 @@
+node_modules/
+.expo/
+dist/
+build/
+.env
+.env.local
+*.log
+apps/api/prisma/migrations/
+apps/mobile/android/local.properties

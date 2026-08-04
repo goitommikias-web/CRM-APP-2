@@ -1,0 +1,172 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  MANAGER
+  AGENT
+}
+
+enum LeadStatus {
+  NEW
+  CONTACTED
+  INTERESTED
+  NOT_INTERESTED
+  CALLBACK_SCHEDULED
+  UNDER_CONTRACT
+  CLOSED
+  DEAD
+}
+
+enum CallDirection {
+  OUTBOUND
+  INBOUND
+}
+
+enum CallStatus {
+  INITIATED
+  RINGING
+  IN_PROGRESS
+  COMPLETED
+  FAILED
+  NO_ANSWER
+  BUSY
+}
+
+enum CallOutcome {
+  INTERESTED
+  NOT_INTERESTED
+  CALLBACK
+  VOICEMAIL
+  WRONG_NUMBER
+  NO_ANSWER
+}
+
+model User {
+  id                 Int             @id @default(autoincrement())
+  name               String
+  email              String          @unique
+  passwordHash       String
+  role               Role
+  managerId          Int?
+  isApproved         Boolean         @default(false)
+  isActive           Boolean         @default(true)
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+  manager            User?           @relation("ManagerAgents", fields: [managerId], references: [id], onDelete: SetNull)
+  agents             User[]          @relation("ManagerAgents")
+  assignedLeads      Lead[]          @relation("AssignedLeads")
+  importBatches      LeadImportBatch[] @relation("UploadedBatches")
+  calls              Call[]          @relation("AgentCalls")
+  scripts            Script[]        @relation("CreatedScripts")
+  callbacks          Callback[]      @relation("AgentCallbacks")
+  refreshTokens      RefreshToken[]
+
+  @@index([managerId])
+  @@index([role, isApproved, isActive])
+}
+
+model Lead {
+  id               Int              @id @default(autoincrement())
+  firstName        String
+  lastName         String
+  phone            String
+  email            String?
+  source           String
+  status           LeadStatus       @default(NEW)
+  assignedAgentId  Int?
+  importBatchId    Int
+  notes            String?          @db.Text
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+  assignedAgent    User?            @relation("AssignedLeads", fields: [assignedAgentId], references: [id], onDelete: SetNull)
+  importBatch      LeadImportBatch  @relation(fields: [importBatchId], references: [id], onDelete: Restrict)
+  calls            Call[]
+  callbacks        Callback[]
+
+  @@index([assignedAgentId])
+  @@index([status])
+  @@index([importBatchId])
+}
+
+model LeadImportBatch {
+  id                 Int      @id @default(autoincrement())
+  uploadedByUserId   Int
+  originalFileName   String
+  rowCount           Int
+  importedAt         DateTime @default(now())
+  uploadedBy         User     @relation("UploadedBatches", fields: [uploadedByUserId], references: [id], onDelete: Restrict)
+  leads              Lead[]
+
+  @@index([uploadedByUserId])
+  @@index([importedAt])
+}
+
+model Call {
+  id               Int           @id @default(autoincrement())
+  leadId           Int
+  agentId          Int
+  twilioCallSid    String?       @unique
+  direction        CallDirection
+  status           CallStatus
+  durationSeconds  Int?
+  recordingUrl     String?
+  outcome          CallOutcome?
+  notes            String?       @db.Text
+  startedAt        DateTime      @default(now())
+  endedAt          DateTime?
+  lead             Lead          @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  agent            User          @relation("AgentCalls", fields: [agentId], references: [id], onDelete: Restrict)
+
+  @@index([agentId])
+  @@index([leadId])
+  @@index([status])
+}
+
+model Script {
+  id               Int      @id @default(autoincrement())
+  title            String
+  body             String   @db.Text
+  isActive         Boolean  @default(true)
+  createdByUserId  Int
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  createdBy        User     @relation("CreatedScripts", fields: [createdByUserId], references: [id], onDelete: Restrict)
+
+  @@index([createdByUserId])
+  @@index([isActive])
+}
+
+model Callback {
+  id          Int      @id @default(autoincrement())
+  leadId      Int
+  agentId     Int
+  scheduledFor DateTime
+  reason      String?  @db.Text
+  completed   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  lead        Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  agent       User     @relation("AgentCallbacks", fields: [agentId], references: [id], onDelete: Restrict)
+
+  @@index([leadId])
+  @@index([agentId, scheduledFor])
+  @@index([completed, scheduledFor])
+}
+
+model RefreshToken {
+  id         Int      @id @default(autoincrement())
+  userId     Int
+  tokenHash  String   @unique
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}

@@ -1,0 +1,18 @@
+{
+  "expo": {
+    "name": "CRM",
+    "slug": "crm-mobile",
+    "scheme": "crm",
+    "plugins": [
+      "expo-router",
+      "expo-status-bar"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "newArchEnabled": false,
+    "android": {
+      "package": "com.anonymous.crmmobile"
+    }
+  }
+}
